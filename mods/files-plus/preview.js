@@ -640,12 +640,13 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
           .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.dragFrom = (e.click_count ?? 1) >= 2 ? null : { x: e.position.x, y: e.position.y }; })     // 글을 고르다 창이 끌려가지 않게(머리줄·바닥줄이 끄는 자리) · 끌기 시작점 기억
           .on_mouse_move((e, cx) => {   // 렌더 칸은 끌어 고르기가 안 된다(호스트 한계) → 끌면 한 번 안내. stop_propagation 하지 않는다(루트가 rootBounds 를 기억)
             if (!this.dragFrom) return;
-            if (e.pressed_button !== "left") { this.dragFrom = null; return; }
+            if (e.pressed_button != null && e.pressed_button !== "left") { this.dragFrom = null; return; }   // 0.1.18 은 누른 단추(pressed_button)를 준다(VM 실측) · 없는 옛 앱에서는 누름~뗌 · 칸 벗어남으로만 판단
             if (!movedFar(this.dragFrom, e.position)) return;
             this.dragFrom = null;
             if (!this.dragNoted) { this.dragNoted = true; this.flash(DRAG_NOTE, cx, 6000); }
           })
           .on_mouse_up("left", () => { this.dragFrom = null; })
+          .on_hover((hovered) => { if (!hovered) this.dragFrom = null; })
           .child(TextView.markdown(`fp-md-${this.gen}`, this.mdText).selectable(true).scrollable(true).size_full()
             .on_link_click((url, cx) => this.openLink(url, cx)));
       return div().id("fp-code").size_full().min_h(0).min_w(0)
