@@ -8,7 +8,7 @@ import * as fs from "fs/promises";
 import { kindOf, pictureCheck, human, safeMarkdown, MD_RENDER_LIMIT } from "./kinds.js";
 import { makeTransfer, TooBig } from "./transfer.js";
 import { sandboxProfile, renderArgv, parsePdfOut, nextRender } from "./pdfpages.js";
-import { send, safeName, alive, own, previewSpec, previewKey, readShared, livePreviewId, previewId, KEY, dragRect, fontOf, stepFont, FONT_DEFAULT, resizeEntry, resizeEntryOf, resizeLive, RESIZE_SLACK, RESIZE_REFRESH_MS, resizeFrameId } from "./state.js";
+import { send, safeName, alive, own, previewSpec, previewKey, readShared, livePreviewId, previewId, KEY, dragRect, fontOf, stepFont, FONT_DEFAULT, resizeEntry, resizeEntryOf, resizeLive, RESIZE_SLACK, RESIZE_REFRESH_MS, resizeFrameId, movedFar, copyNote } from "./state.js";
 
 const NAME = "files-plus";
 const CACHE_REL = `mods/${NAME}/.cache`;
@@ -24,12 +24,13 @@ const DOC_NOTE = "첫 쪽만 보임 · 전체는 Mac에서 열기";
 const NO_SANDBOX_NOTE = "첫 쪽만 보임 (쪽 넘기기 불가: 격리 실행 없음)";
 const HELP = [   // ? 패널: [키, 설명]
   ["→ · 스페이스", "다음 파일"], ["←", "이전 파일"], ["↑ ↓ · Home · End", "이전·다음 · 처음·끝 파일 (글 칸을 누르면 글 스크롤)"], ["Esc", "닫기"],
-  ["Enter · ⌘O", "Mac에서 열기 (기본 앱이 터미널·설치기·실행기면 열지 않고 Finder 에서 보여 준다)"], ["⌘S", "내려받기"], ["⌘C", "경로 복사"], ["I · L", "정보 · 목록 칸"], ["P", "페이지로"], ["F", "크게 보기 ↔ 보통"],
+  ["Enter · ⌘O", "Mac에서 열기 (기본 앱이 터미널·설치기·실행기면 열지 않고 Finder 에서 보여 준다)"], ["⌘S", "내려받기"], ["⌘C", "경로 복사 (글을 고른 채면 고른 글 복사)"], ["C", "글 내용 전체 복사 (원문 그대로 · 글자 파일일 때)"], ["I · L", "정보 · 목록 칸"], ["P", "페이지로"], ["F", "크게 보기 ↔ 보통"],
   ["PageUp · PageDown", "PDF 쪽 넘기기"], ["+ · =", "확대"], ["-", "축소"], ["0", "맞춤"], ["1", "실제 크기(100%)"], ["끌기 · 휠", "그림 이동(커졌을 때)"], ["⌘/Ctrl + 휠", "커서 기준 확대·축소"], ["더블클릭", "맞춤 ↔ 100%"],
   ["+ · - · 0", "글자 크게 · 작게 · 기본 (글자 보기일 때 · 기억됨)"],
   ["오른쪽 · 아래 가장자리 · 모서리 끌기", "창 크기 조절(기억됨) · 모서리를 두 번 누르면 기본 크기"],
-  ["M", "마크다운 렌더 ↔ 원문"], ["?", "이 도움말"],
+  ["M", "마크다운 렌더 ↔ 원문"], ["두 번 · 세 번 누르기 · ⌘A", "렌더된 마크다운에서 낱말 · 문단 · 전체 고르기 → ⌘C (끌어 고르기는 M 원문에서만 — 앱 한계)"], ["?", "이 도움말"],
 ];
+const DRAG_NOTE = "렌더 보기는 끌어 고르기가 안 된다(앱 한계) · M 원문에서 끌기 · 두 번·세 번 누르기·⌘A 는 된다";
 const BORDER = 1;            // 미리보기 루트 border_1 — 루트의 e.bounds 는 테두리 안쪽이라 창 사각형은 사방 1px 더 크다(VM 실측)
 const IDLE_MS = 15000;       // 크기 틀: 이 시간 동안 움직임이 없으면 스스로 닫는다
 const KIND_LABEL = { image: "그림", convert: "그림(변환)", doc: "문서", page: "페이지", text: "글자" };
@@ -81,6 +82,7 @@ export class Preview {
     this.resizePending = null; this.resizeUntil = 0;            // 크기 틀이 떠 있는 동안 {at, seen} · 틀이 닫힌 뒤 Esc 뗌을 무시할 시각(아래 checkResize · onKeyUp)
     this.full = Boolean(this.p.full); this.help = false; this.note = null; this.noteTok = 0;
     this.md = false; this.raw = Boolean(this.p.raw); this.mdText = null;
+    this.srcText = null; this.dragFrom = null; this.dragNoted = false;   // 읽은 원문 전체(내용 복사용) · 렌더 칸 끌기 판정 · 끌기 안내는 창마다 한 번
     this.showList = Boolean(this.p.list); this.showInfo = Boolean(this.p.info);
     this.code = null; this.media = null; this.error = null; this.stat = null;
     this.handle = cx.focus_handle();
@@ -158,7 +160,7 @@ export class Preview {
     this.zoom = this.first ? this.initZoom : null; this.first = false; this.wheel = 0;
     this.px = null; this.py = null; this.drag = null;
     this.pdf = null; this.pdfJobs = new Map(); this.pw = 0;   // PDF 쪽 넘기기 상태 · 진행 중인 쪽 렌더 · 휠 누적
-    this.md = /\.(md|markdown)$/i.test(this.files[i]); this.mdText = null;
+    this.md = /\.(md|markdown)$/i.test(this.files[i]); this.mdText = null; this.srcText = null; this.dragFrom = null;
     this.refocus(cx);   // 새 내용이 키보드를 받지 않는다 → 겉 요소로 되돌린다
     const gen = ++this.gen;
     this.code?.release(); this.code = null; this.media = null; this.error = null; this.stat = null;
@@ -186,18 +188,19 @@ export class Preview {
         if (!live()) return;
         if (text === null) { this.error = "이 파일이 이제 없다"; return; }
         if (text.includes("\0")) { this.error = "글자 파일이 아니다 · 내려받기나 열기를 쓴다"; return; }
+        this.srcText = text;   // readTextFile 이 돌려 준 그대로(내용 복사용)
         const t = theme(), ext = name.includes(".") ? name.split(".").pop() : "txt";
         // 렌더 칸: 200 KB 로 자르고(TextView 가 통째로 그리면 느리다) 그림 불러오기는 막는다 — 원문 칸(Editor)은 400K 까지 그대로.
         if (this.md) {
           const cut = text.length > MD_RENDER_LIMIT;
-          this.mdText = safeMarkdown(cut ? text.slice(0, MD_RENDER_LIMIT) : text) + (cut ? "\n\n---\n… 앞 200 KB 만 보였다 · 「원문 보기」(M)로 전체 보기" : "");
+          this.mdText = safeMarkdown(cut ? text.slice(0, MD_RENDER_LIMIT) : text) + (cut ? "\n\n---\n… 앞 200 KB 만 보였다 · 「원문 보기」(M)는 400K 자까지 · 전체 복사는 C" : "");
         }
         this.codeSrc = { language: own(LANG, ext) ?? ext, readonly: true,
           value: text.length > 400000 ? text.slice(0, 400000) + "\n… (뒤는 잘랐다)" : text,
           font_family: settings().font_family,
           syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 } };
         this.code = EditorState.new({ ...this.codeSrc, font_size: this.font.code }); this.codeBuilt = this.font.code;
-      } catch { if (live()) this.error = "글자로 보일 수 없다(바이너리 · 1 MiB 넘음 · 읽기 불가) · 내려받기나 열기를 쓴다"; }
+      } catch { if (live()) { this.srcText = null; this.error = "글자로 보일 수 없다(바이너리 · 1 MiB 넘음 · 읽기 불가) · 내려받기나 열기를 쓴다"; } }
       finally { if (live()) cx.notify(); }
     });
   }
@@ -432,9 +435,9 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
   }
 
   // ---- 바닥 줄 알림(1.6초) · 경로 복사 · 크게 보기 · 링크. 타이머는 cx.timer.after 만 쓴다(전역 setTimeout 없음).
-  flash(msg, cx) {
+  flash(msg, cx, ms = 1600) {
     const tok = ++this.noteTok; this.note = msg; cx.notify();
-    cx.timer.after(1600, c => { if (!this.closed && this.noteTok === tok) { this.note = null; c.notify(); } });
+    cx.timer.after(ms, c => { if (!this.closed && this.noteTok === tok) { this.note = null; c.notify(); } });
   }
   fullPath() { return this.on ? `${this.on}:${this.abs}` : this.abs; }   // 원격이면 `<머신>:/경로`
   copyPath(cx) {
@@ -444,6 +447,12 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
     if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) { notify({ title: "복사할 수 없는 이름", body: "경로에 줄바꿈·제어 문자가 들어 있다", level: "warning" }); this.flash("복사할 수 없는 이름", cx); return; }
     cx.write_to_clipboard(path);
     this.flash("경로를 복사했다", cx);
+  }
+  // 글 내용 전체 복사: readTextFile 이 돌려 준 글(≤ 1 MiB) 그대로 — 줄바꿈·탭·숨은 제어 문자도 유지(사용자가 직접 복사하는 것이라 copyPath 의 pastejacking 막이를 쓰지 않는다).
+  copyText(cx) {
+    if (!this.textual() || typeof this.srcText !== "string") { this.flash("글을 아직 못 읽었다", cx); return; }
+    cx.write_to_clipboard(this.srcText);
+    this.flash(copyNote(this.srcText), cx);
   }
   // 같은 창을 0.98 ↔ 0.82 로 다시 연다(같은 파일 · 확대 · 칸 · 렌더 상태). 가운데에서 새로 열고(자리를 기억하지 않는다) 그 뒤 자신을 닫는다 — 새 id 는 shared 의 previewKey 에 적혀 주인(main.js)이 읽는다.
   // 다시 열 때 넘기는 props(크게 보기 · 크기 조절 · 기본 크기가 같은 것을 쓴다). rect 는 한 번만 쓰는 것 → 남기지 않는다(F 로 크게 → 다시 F 는 기억된 크기로 가운데).
@@ -628,7 +637,15 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
       if (this.md && !this.raw && this.mdText !== null)
         // [주의] 글자 크기는 부모 div 의 text_size 를 TextView 가 물려받는 방식(VM 확인: 제목 · 문단 · 목록 · 코드가 같이 커진다). window.set_rem_size 는 앱 전체가 바뀌므로 금지.
         return div().id("fp-md").size_full().min_h(0).min_w(0).overflow_hidden().px(16).py(10).text_size(this.font.md)
-          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())     // 글을 고르다 창이 끌려가지 않게(머리줄·바닥줄이 끄는 자리)
+          .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.dragFrom = (e.click_count ?? 1) >= 2 ? null : { x: e.position.x, y: e.position.y }; })     // 글을 고르다 창이 끌려가지 않게(머리줄·바닥줄이 끄는 자리) · 끌기 시작점 기억
+          .on_mouse_move((e, cx) => {   // 렌더 칸은 끌어 고르기가 안 된다(호스트 한계) → 끌면 한 번 안내. stop_propagation 하지 않는다(루트가 rootBounds 를 기억)
+            if (!this.dragFrom) return;
+            if (e.pressed_button !== "left") { this.dragFrom = null; return; }
+            if (!movedFar(this.dragFrom, e.position)) return;
+            this.dragFrom = null;
+            if (!this.dragNoted) { this.dragNoted = true; this.flash(DRAG_NOTE, cx, 6000); }
+          })
+          .on_mouse_up("left", () => { this.dragFrom = null; })
           .child(TextView.markdown(`fp-md-${this.gen}`, this.mdText).selectable(true).scrollable(true).size_full()
             .on_link_click((url, cx) => this.openLink(url, cx)));
       return div().id("fp-code").size_full().min_h(0).min_w(0)
@@ -731,7 +748,7 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
   // Esc 로 도움말을 닫는다: 누르고 있던 Esc 가 곧바로 창까지 닫지 않게 300 ms 동안 Esc 를 삼킨다.
   closeHelpByEsc(cx) { this.toggleHelp(cx); this.escMuteUntil = Date.now() + 300; }
   // 원문 ↔ 렌더: 보이던 칸(Editor · TextView)이 트리에서 빠진다 → 포커스를 겉 요소로.
-  toggleRaw(cx) { this.raw = !this.raw; this.refocus(cx); cx.notify(); }
+  toggleRaw(cx) { this.raw = !this.raw; this.dragFrom = null; this.refocus(cx); cx.notify(); }
 
   // 키 한 번을 처리했으면 true. 수식키 규칙: 글자 키는 ⌘/Ctrl/Alt 가 없을 때만(+ · ? 는 Shift 허용),
   // ⌘(Mac) 또는 Ctrl(Linux)이 눌린 것은 아래 명시한 ⌘O ⌘S ⌘C ⌘+ ⌘- ⌘0 만 쓴다.
@@ -793,6 +810,7 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
     if (k === "f") { if (held) return false; this.toggleFull(cx); return true; }
     if (k === "p" && kindOf(this.name) === "page" && this.viewer) { if (held) return false; this.toPage(); return true; }
     if (k === "m" && this.md && this.code) { if (held) return false; this.toggleRaw(cx); return true; }
+    if (k === "c" && text) { if (held) return false; this.copyText(cx); return true; }
     if (this.canZoom() && k === "0") { this.zoomFit(cx); return true; }
     if (text && k === "0") { this.setFont(0, cx, held); return true; }
     if (this.canZoom() && k === "1") { this.setZoom(1, null, cx); return true; }
@@ -828,9 +846,9 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
     const base = "←→ 이동";
     if (this.media?.state === "error" && this.pdfPaged()) return `${base} · PageUp/PageDown 쪽 · ? 단축키 · Esc 닫기`;
     if (this.media) return this.canZoom() ? `${base}${this.pdfPaged() ? " · PageUp/PageDown 쪽" : ""} · +/− 확대 · 0 맞춤 · 1 실제 크기 · 끌어서 이동 · ? 단축키 · Esc 닫기` : `${base} · ? 단축키 · Esc 닫기`;
-    if (this.rendered()) return `${base} · 휠로 스크롤 · +/− 글자 · M 원문/렌더 · ? 단축키 · Esc 닫기`;
-    if (this.md && this.code) return `${base} · 글 칸을 누르면 ↑↓ 스크롤 · +/− 글자 · M 원문/렌더 · ? 단축키 · Esc 닫기`;
-    if (this.textual()) return `${base} · 글 칸을 누르면 ↑↓ 스크롤 · +/− 글자 · ? 단축키 · Esc 닫기`;
+    if (this.rendered()) return `${base} · 고르기: 두 번·세 번 누르기·⌘A → ⌘C (끌기는 M 원문) · C 전체 복사 · ? 단축키 · Esc 닫기`;
+    if (this.md && this.code) return `${base} · 글 칸을 누르면 ↑↓ 스크롤 · 끌어 고르기 → ⌘C · C 전체 복사 · M 렌더 · ? 단축키 · Esc 닫기`;
+    if (this.textual()) return `${base} · 글 칸을 누르면 ↑↓ 스크롤 · C 전체 복사 · +/− 글자 · ? 단축키 · Esc 닫기`;
     return `${base} · ? 단축키 · Esc 닫기`;
   }
 
@@ -897,6 +915,7 @@ if [ "$kind" = convert ]; then sips -s format png "$src" --out "$tmp/$name"; els
           .child(sep())
           .child(this.tool("fp-t-full", this.full ? "full-exit" : "full", this.full ? "보통 크기 (F)" : "크게 보기 (F)", t, (_e, cx) => this.toggleFull(cx), this.full))
           .child(this.tool("fp-t-copy", "copy", "경로 복사 (⌘C)", t, (_e, cx) => this.copyPath(cx)))
+          .when(this.textual(), el => el.child(this.tool("fp-t-copytext", "copy-text", "내용 전체 복사 (C)", t, (_e, cx) => this.copyText(cx))))
           .child(this.tool("fp-t-down", "download", "내려받기 (⌘S)", t, () => this.ask("download")))
           .child(this.tool("fp-t-open", "open", this.mac ? "Mac에서 열기 (Enter · ⌘O)" : "열기 (Enter)", t, () => this.ask("open")))
           .when(kind === "page" && this.viewer, el => el.child(this.tool("fp-t-page", "page", "페이지로 (P)", t, () => this.toPage())))

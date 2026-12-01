@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { previewKey, previewSpec, KEY, newOwner, snapshot, summary, bar, speedometer, send, drain, pushHistory, groupHistory, stateLabel, throttle, safeName, ownerKeys, alive, pushHistoryGroup, own, restoreOwner, orphanedJobs, orphanParts, isPartPath, OWNER_STORE, readShared, startLife, lifeCurrent, seenJids, LIFE_STORE, lifeKey, previewEntry, previewId, livePreviewId, PREVIEW_TTL, partsKey, closingParts, pendingParts, PARTS_CAP } from "../files-plus/state.js";
 import { SOURCES, MIN_W, MIN_H, ABS_MAX, clampRect, fitSize, dragRect, stepFont, fontOf, FONT_STEPS } from "../files-plus/state.js";
 import { OWNERS_KEY, OWNERS_CAP, OWNER_BEAT_MS, OWNER_DEAD_MS, normalizeOwners, registerOwner, dropOwners, deadOwners, ownerCleanupPlan } from "../files-plus/state.js";
+import { movedFar, copyNote } from "../files-plus/state.js";
 import { partName } from "../files-plus/transfer.js";
 
 const store = () => { const m = new Map(); return { m, get: k => m.get(k), set: (k, v) => m.set(k, v) }; };
@@ -719,4 +720,26 @@ test("resizeFrameId: 이 미리보기 것일 때만 틀 id", () => {
   assert.equal(resizeFrameId({ id: "pv", frame: "rf", at: 1 }, "x"), null);
   assert.equal(resizeFrameId({ id: "pv", at: 1 }, "pv"), null);
   assert.equal(resizeFrameId(null, "pv"), null);
+});
+
+test("movedFar · 끌기 판정", () => {
+  const o = { x: 0, y: 0 };
+  assert.equal(movedFar(o, { x: 0, y: 0 }), false);
+  assert.equal(movedFar(o, { x: 6, y: 0 }), false);
+  assert.equal(movedFar(o, { x: 7, y: 0 }), true);
+  assert.equal(movedFar(o, { x: 5, y: 5 }), true);
+  assert.equal(movedFar(o, { x: NaN, y: 0 }), false);
+  assert.equal(movedFar(o, { x: 10 }), false);
+  assert.equal(movedFar(undefined, o), false);
+  assert.equal(movedFar(null, null), false);
+  assert.equal(movedFar(o, { x: 3, y: 0 }, 2), true);
+  assert.equal(movedFar(o, { x: 2, y: 0 }, 2), false);
+});
+
+test("copyNote · 줄 수", () => {
+  assert.equal(copyNote(""), "내용을 복사했다 · 0줄");
+  assert.equal(copyNote("a"), "내용을 복사했다 · 1줄");
+  assert.equal(copyNote("a\n"), "내용을 복사했다 · 1줄");
+  assert.equal(copyNote("a\nb"), "내용을 복사했다 · 2줄");
+  assert.equal(copyNote("a\r\nb\r\n"), "내용을 복사했다 · 2줄");
 });

@@ -560,3 +560,16 @@ export function throttle(fn, ms, timers) {
   t.cancel = () => { if (timer != null) ct(timer); timer = null; pending = null; };
   return t;
 }
+
+// 두 점이 px 보다 멀리 떨어졌는가(끌기 판정 · 좌표가 유한하지 않으면 false).
+export function movedFar(a, b, px = 6) {
+  if (![a?.x, a?.y, b?.x, b?.y].every(Number.isFinite)) return false;
+  return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 > px * px;
+}
+
+// 내용 복사 뒤 바닥줄 글: 줄 수 = "\n" 개수 + (끝이 "\n" 이 아닌 글이면 1).
+export function copyNote(text) {
+  const s = String(text ?? "");
+  const n = s.split("\n").length - 1 + (s !== "" && !s.endsWith("\n") ? 1 : 0);
+  return `내용을 복사했다 · ${n}줄`;
+}
