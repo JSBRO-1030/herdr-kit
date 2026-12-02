@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { existsSync } from "node:fs";
-import { findNode, chipsFor, availWidth, needWidth, decideCompact, pickAvail, TOOLS, eligible, panelsOf, ownerInfo, SIDES, sideOfStack, locateTool, menuRows, menuHeight, MENU_W, ROW_H, MENU_PAD, SEP_H, CLOSE_W, COMPACT_W, CHIP_GAP, STRIP_PAD, firstEnabled, stepEnabled, rowEnabled } from "../panel-tabs/model.js";
+import { findNode, chipsFor, availWidth, needWidth, decideCompact, pickAvail, TOOLS, eligible, panelsOf, ownerInfo, SIDES, sideOfStack, locateTool, menuRows, menuHeight, MENU_W, ROW_H, MENU_PAD, SEP_H, CLOSE_W, COMPACT_W, CHIP_GAP, STRIP_PAD, firstEnabled, stepEnabled, rowEnabled, isSc, SC, scMapOf } from "../panel-tabs/model.js";
 
 const kids = (...ids) => ids.map(id => ({ id, type: "mod" }));
 const owner = (active = "files", children = ["files", "files-plus", "changes", "graph"]) => ({
@@ -359,7 +359,7 @@ test("F7 header: one stale timer rechecks latest heartbeat without events", asyn
   };
   const deps = { ...model, View: class {}, layout: () => root, props: () => ({}),
     shared: (k) => k === "panel-tabs.owner" ? value : k === "panel-tabs.closed" ? ["graph"] : undefined,
-    theme: () => ({}), Date: { now: () => now }, div: element, h_flex: element, v_flex: element, svg: element };
+    theme: () => ({}), spaces: () => [], focused: () => null, terminals: () => [], Date: { now: () => now }, div: element, h_flex: element, v_flex: element, svg: element };
   const src = readFileSync(new URL("../panel-tabs/main.js", import.meta.url), "utf8")
     .replace(/^import .*;\n/gm, "").replace("export default class", "return class");
   const Header = new Function(...Object.keys(deps), src)(...Object.values(deps));
@@ -385,4 +385,75 @@ test("F7 header: one stale timer rechecks latest heartbeat without events", asyn
   assert.ok(!stale.includes("pt-plus"));
   assert.ok(stale.includes("pt-graph"), "stale owner ignores closed ids");
   assert.equal(timers.length, 0);
+});
+
+// ---- M3a Side chat ----
+const withSc = (...extra) => {
+  const t = owner("files", ["files", "files-plus", "changes", "graph"]);
+  findNode(t, "panel-body").children.push(...extra);
+  return t;
+};
+const scb = (id, terminal) => ({ id, type: "block", content: { terminal } });
+
+test("scMapOf: 객체만 · 잘못된 id/값 버림 · 없으면 undefined", () => {
+  assert.equal(scMapOf(undefined), undefined);
+  assert.equal(scMapOf(["sc-1"]), undefined);
+  assert.equal(scMapOf("x"), undefined);
+  assert.deepEqual(scMapOf({}), {});
+  assert.deepEqual(scMapOf({ "sc-1": "s1", files: "s2", "sc-2": "", "sc-3": 5, "sc-4": "s4" }), { "sc-1": "s1", "sc-4": "s4" });
+});
+
+test("chipsFor: 이 공간 Side chat 만 칩 · 말풍선 아이콘 · 터미널 주소 노출", () => {
+  const t = withSc(scb("sc-1", "box-a/t5"), scb("sc-2", "t6"), scb("sc-3", "t7"));
+  const r = chipsFor(t, "panel-body", { sc: { "sc-1": "A", "sc-2": "B" }, space: "A" });
+  assert.deepEqual(r.chips.filter((c) => c.sc), [{ id: "sc-1", label: "Side chat", icon: "mods/panel-tabs/chat.svg", active: false, sc: true, terminal: "box-a/t5" }]);
+  assert.deepEqual(ids(r), ["files", "files-plus", "changes", "graph", "sc-1"]);
+  // 다른 공간 · 기록 없음 · 공간 미확정 · 지도 없음 → 칩 없음
+  assert.deepEqual(ids(chipsFor(t, "panel-body", { sc: { "sc-1": "A" }, space: "B" })), ["files", "files-plus", "changes", "graph"]);
+  assert.deepEqual(ids(chipsFor(t, "panel-body", { sc: { "sc-1": "A" } })), ["files", "files-plus", "changes", "graph"]);
+  assert.deepEqual(ids(chipsFor(t, "panel-body", {})), ["files", "files-plus", "changes", "graph"]);
+  const act = withSc(scb("sc-1", "t5"));
+  findNode(act, "panel-body").active = "sc-1";
+  assert.deepEqual(chipsFor(act, "panel-body", { sc: { "sc-1": "A" }, space: "A" }).chips.filter((c) => c.active).map((c) => c.id), ["sc-1"]);
+  assert.ok(existsSync(new URL("../panel-tabs/chat.svg", import.meta.url)));
+  assert.equal(SC.icon, "mods/panel-tabs/chat.svg");
+  assert.equal(isSc("sc-1"), true);
+});
+
+test("chat.svg: 16x16 · 선 · currentColor", () => {
+  const svg = readFileSync(new URL("../panel-tabs/chat.svg", import.meta.url), "utf8");
+  assert.match(svg, /width="16" height="16" viewBox="0 0 16 16"/);
+  assert.match(svg, /fill="none" stroke="currentColor"/);
+  assert.doesNotMatch(svg, /#[0-9a-fA-F]{3,6}|fill="(?!none)/);
+});
+
+test("menuRows plus: Side chat 행 — 새로 · 가기 · 최대 2개 dim · 지도 없으면 행 없음(옛 소유자)", () => {
+  const t = owner();
+  const tail = (rows, n) => rows.slice(-n);
+  const SEP = { label: "", cmd: null, dim: false, sep: true };
+  const none = menuRows(t, "panel-body", { sc: {}, space: "A" }, "plus");
+  assert.deepEqual(tail(none, 2), [SEP, { label: "새 Side chat", cmd: "sidechat", dim: false, sep: false }]);
+  const here = menuRows(t, "panel-body", { sc: { "sc-1": "A" }, space: "A" }, "plus");
+  assert.deepEqual(tail(here, 2), [SEP, { label: "Side chat 으로 가기", cmd: "sidechat", dim: false, sep: false }]);
+  const other = menuRows(t, "panel-body", { sc: { "sc-1": "B" }, space: "A" }, "plus");
+  assert.deepEqual(tail(other, 1), [{ label: "새 Side chat", cmd: "sidechat", dim: false, sep: false }]);
+  const full = menuRows(t, "panel-body", { sc: { "sc-1": "B", "sc-2": "C" }, space: "A" }, "plus");
+  assert.deepEqual(tail(full, 1), [{ label: "새 Side chat (최대 2개)", cmd: null, dim: true, sep: false }]);
+  // 이 공간에 있으면 전체가 차도 «가기»
+  const fullHere = menuRows(t, "panel-body", { sc: { "sc-1": "A", "sc-2": "C" }, space: "A" }, "plus");
+  assert.deepEqual(tail(fullHere, 1), [{ label: "Side chat 으로 가기", cmd: "sidechat", dim: false, sep: false }]);
+  // 도구 행은 그대로(닫힌 도구 없음 자리표시자 포함)
+  assert.deepEqual(none.slice(0, -2), [{ label: "닫힌 도구 없음", cmd: null, dim: true, sep: false }]);
+  // 소유자가 지도를 안 올렸으면(sc 없음) 행도 없음
+  assert.deepEqual(menuRows(t, "panel-body", { space: "A" }, "plus"), [{ label: "닫힌 도구 없음", cmd: null, dim: true, sep: false }]);
+  assert.equal(menuHeight(none), 2 * MENU_PAD + ROW_H + SEP_H + ROW_H);
+});
+
+test("menuRows tab: Side chat 은 «닫기(대화 끝냄)» · 옮기기 가능", () => {
+  const t = withSc(scb("sc-1", "t5"));
+  const rows = menuRows(t, "panel-body", { bottom: true, sc: { "sc-1": "A" }, space: "A" }, "tab", "sc-1");
+  assert.deepEqual(rows.map((r) => [r.label, r.cmd]), [
+    ["아래로 옮기기", "move:sc-1:bottom"], ["오른쪽으로 옮기기", null], ["", null], ["닫기(대화 끝냄)", "close:sc-1"],
+  ]);
+  assert.equal(menuRows(owner(), "panel-body", { bottom: true }, "tab", "files")[3].label, "닫기");
 });

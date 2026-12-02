@@ -6,6 +6,9 @@ export const TOOLS = {
   "graph": { label: "Git", icon: "mods/git-graph/icons/graph.svg" },
 };
 export const DEFAULT_PANELS = ["files", "changes"];
+// Side chat: id 모양 · 칩 이름 · 아이콘 · 전체 최대 개수(auto-tabs/owner.js 와 같은 값 — 짝 시험)
+export const isSc = (id) => typeof id === "string" && /^sc-[1-9][0-9]?$/.test(id);
+export const SC = { label: "Side chat", icon: "mods/panel-tabs/chat.svg", max: 2 };
 export const OWNER_STALE_MS = 60000;
 export const STRIP_PAD = 8, CHIP_GAP = 3, CHIP_PAD = 8, ICON_W = 14, ICON_GAP = 5, CHAR_W = 6.6, COMPACT_W = 26, COMPACT_MARGIN = 24;
 
@@ -31,13 +34,28 @@ export function eligible(id, { panels, hideFiles } = {}) {
   return true;
 }
 
-export function chipsFor(root, stackId, { panels, hideFiles, closed } = {}) {
+// shared panel-tabs.sc({id: space}) → 깨끗한 지도. 소유자가 아직 안 올렸으면 undefined(Side chat 기능 꺼짐 취급).
+export function scMapOf(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const out = {};
+  for (const [id, sp] of Object.entries(value)) if (isSc(id) && typeof sp === "string" && sp) out[id] = sp;
+  return out;
+}
+
+// 이 공간 Side chat 인가: 기록 지도가 이 공간 것이라 한 것만(다른 공간 · 기록 없음은 칩이 없다).
+const mineSc = (sc, space, id) => Boolean(space) && isSc(id) && sc?.[id] === space;
+
+export function chipsFor(root, stackId, { panels, hideFiles, closed, sc, space } = {}) {
   const stack = findNode(root, stackId);
   if (!stack || stack.type !== "stack" || !Array.isArray(stack.children)) return { error: "no-stack", chips: [] };
   const shut = Array.isArray(closed) ? closed : [];
   const chips = [];
   for (const c of stack.children) {
     const id = c?.id;
+    if (mineSc(sc, space, id)) {
+      chips.push({ id, label: SC.label, icon: SC.icon, active: stack.active === id, sc: true, terminal: typeof c.content?.terminal === "string" ? c.content.terminal : null });
+      continue;
+    }
     if (!eligible(id, { panels, hideFiles }) || shut.includes(id)) continue;
     chips.push({ id, label: TOOLS[id].label, icon: TOOLS[id].icon, active: stack.active === id });
   }
@@ -89,7 +107,7 @@ export const menuHeight = (rows) => 2 * MENU_PAD + (Array.isArray(rows) ? rows :
 
 const SIDE_NOTE = { bottom: " (아래에 있음)", right: " (오른쪽에 있음)" };
 
-export function menuRows(root, stackId, { panels, hideFiles, closed, bottom } = {}, kind, id) {
+export function menuRows(root, stackId, { panels, hideFiles, closed, bottom, sc, space } = {}, kind, id) {
   const shut = Array.isArray(closed) ? closed : [];
   if (kind === "tab") {
     const side = locateTool(root, id)?.side ?? sideOfStack(stackId);
@@ -98,7 +116,7 @@ export function menuRows(root, stackId, { panels, hideFiles, closed, bottom } = 
       row("아래로 옮기기", bottom && side !== "bottom" ? `move:${id}:bottom` : null),
       row("오른쪽으로 옮기기", side !== "right" ? `move:${id}:right` : null),
       { label: "", cmd: null, dim: false, sep: true },
-      row("닫기", `close:${id}`),
+      row(isSc(id) ? "닫기(대화 끝냄)" : "닫기", `close:${id}`),
     ];
   }
   if (kind !== "plus") return [];
@@ -112,7 +130,16 @@ export function menuRows(root, stackId, { panels, hideFiles, closed, bottom } = 
     const other = loc.side !== mine;
     rows.push({ label: TOOLS[tid].label + (other ? SIDE_NOTE[loc.side] : ""), cmd: `open:${tid}`, dim: other && !shut.includes(tid), sep: false });
   }
-  return rows.length ? rows : [{ label: "닫힌 도구 없음", cmd: null, dim: true, sep: false }];
+  const out = rows.length ? rows : [{ label: "닫힌 도구 없음", cmd: null, dim: true, sep: false }];
+  // 소유자가 Side chat 지도를 올렸을 때만(sc 객체) 끝에 구분선 + Side chat 행. 이 공간에 있으면 그리로 · 전체 2개 차면 dim.
+  if (sc && typeof sc === "object") {
+    out.push({ label: "", cmd: null, dim: false, sep: true });
+    const here = Object.keys(sc).some((k) => mineSc(sc, space, k));
+    if (here) out.push({ label: "Side chat 으로 가기", cmd: "sidechat", dim: false, sep: false });
+    else if (Object.keys(sc).length >= SC.max) out.push({ label: "새 Side chat (최대 2개)", cmd: null, dim: true, sep: false });
+    else out.push({ label: "새 Side chat", cmd: "sidechat", dim: false, sep: false });
+  }
+  return out;
 }
 
 // 스택 자신 → 위로 올라가며 size.px 를 가진 가장 가까운 노드의 px.

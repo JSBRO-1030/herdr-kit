@@ -6,7 +6,7 @@
 #   4. 그 레이아웃이 지금 떠 있으면 패널을 files-plus 로 연다
 #   (선택) --hide-files: auto-tabs 에서 기본 Files 단추를 뺀다(블록은 남겨 되돌릴 수 있다) · --show-files: 되돌린다
 #   (선택) --panel-tabs: 위 일에 더해 mods/panel-tabs(패널 탭 줄)를 같은 방식으로 깔고(check · 사본 · 바꿔 끼우기 · 사본 폴더 .panel-tabs-backup/<시각>-<PID>) panel-body 스택에 header 를 더하거나 고친다(레이아웃은 블록과 함께 한 번만 저장).
-#     header = {content:{mod:panel-tabs, props:{stack:panel-body, hideFiles:<bool>}}, height:32} · hideFiles = 같은 패처가 예측한 이번 실행 뒤 Files 상태(숨김=true · 보임=false · 변환 거절이면 현재 상태 · auto-tabs 없으면 false)
+#     header = {content:{mod:panel-tabs, props:{stack:panel-body, hideFiles:<bool>}}, height:0} · hideFiles = 같은 패처가 예측한 이번 실행 뒤 Files 상태(숨김=true · 보임=false · 변환 거절이면 현재 상태 · auto-tabs 없으면 false)
 #     panel-body 에 panel-tabs 가 아닌 header 가 이미 있으면 아무것도 바꾸기 전에 거절한다 · Herdr 앱 0.1.17 이상만(header 꼴을 0.1.17 에서 확인) · 그 레이아웃이 떠 있으면 쓴 뒤 `herdr-app status` 의 errors 에 layouts/<이름>.json 오류가 생기는지 2초 본다(생기면 사본으로 되돌리고 실패 · 안 떠 있으면 검사 못 함을 알림).
 #   (선택) --remove-panel-tabs: panel-body 의 header 가 panel-tabs 것일 때만 뺀다(사본 + 통째로 바꿔 끼우기). mod 를 복사하지 않고 auto-tabs · 패널 열기도 안 한다 · mods/panel-tabs 폴더는 그대로 둔다(place:none 이라 해가 없다) · --panel-tabs · --hide-files · --show-files 와 함께 못 쓴다.
 #   (선택) --panel-tabs 의 M2(옮기기 · 닫기 · 「+」): Herdr 0.1.18 이상 **이고** 대상 레이아웃에 content.mod 가 auto-tabs 인 블록이 있을 때만 돈다(아니면 한 줄 알림 뒤 위 M1 그대로).
@@ -15,7 +15,8 @@
 #     (b) 레이아웃 work 열의 status 바로 앞(없으면 끝)에 아래 패널 스택 panel-bottom 을 더한다(우리 것이면 header props 만 맞춤 · 우리 것이 아니거나 work 열이 없으면 이 부분만 거절하고 M1 header 는 그대로 · 도구 id 가 panel-body 와 panel-bottom 양쪽에 있으면 아무것도 바꾸기 전에 거절). files-plus 블록은 레이아웃 어디에도 id 가 없을 때만 panel-body 에 더한다.
 #     (c) 4단계는 files-plus 가 있는 쪽(panel 또는 panel-bottom)을 연다.
 #     kit 판 auto-tabs 가 이미 깔려 있으면(첫 줄 `// herdr-kit auto-tabs 2`) 옛 단추·필터 패처는 건너뛰고 --hide-files/--show-files 는 config.js 와 두 스택 header 의 hideFiles 를 고친다(--panel-tabs 없이도).
-#   --remove-panel-tabs 는 panel-bottom(우리 것)의 도구를 순서대로 panel-body 끝으로 옮기고(id 가 겹치면 쓰기 전에 거절) panel-bottom 을 지운 뒤 panel-body header 도 뺀다. kit 판 auto-tabs 는 그대로 두고 옛 판 사본 경로(.auto-tabs-backup 의 가장 새 것)를 알린다.
+#   (선택) --panel-tabs 의 M3c: 설치 끝에 keys.json 의 layout:<이름> 칸에 ⌘; ⌘J ⇧⌘F ⇧⌘C(auto-tabs.sidechat · term-down · files-plus · changes)를 더한다(kit 판 auto-tabs 일 때만). 같은 키가 그 칸 · global · terminal 에 다른 값으로 있으면 안 넣고 알린다 · keys.json 이 없거나 JSON 이 깨졌거나 링크면 알리기만 · 쓰기 전 사본 keys.json.herdr-kit-<시각>-<PID>.bak · 같은 폴더 임시 파일 → 원자 교체. --remove-panel-tabs 는 키와 값이 정확히 같은 것만 뺀다(칸이 비면 칸도).
+#   --remove-panel-tabs 는 먼저 우리 두 스택(panel-body 의 header 가 panel-tabs 것 · panel-bottom 이 우리 것)의 Side chat 블록(id sc-<n>)을 빼고, 레이아웃이 받아들여진 뒤 그 터미널을 `hc kill` 한다(실패는 경고만 · 주소가 hc 주소 꼴이 아니면 블록만 뺀다). 그 다음 panel-bottom(우리 것)의 도구를 순서대로 panel-body 끝으로 옮기고(id 가 겹치면 쓰기 전에 거절) panel-bottom 을 지운 뒤 panel-body header 도 뺀다. kit 판 auto-tabs 는 그대로 두고 옛 판 사본 경로(.auto-tabs-backup 의 가장 새 것)를 알린다.
 # 고치는 파일마다 먼저 사본을 둔다: layouts/<이름>.json.bak-files-plus-<시각>-<PID>(레이아웃 링크가 있는 폴더) · .main.js.bak-files-plus-<시각>-<PID>(실제 main.js 가 있는 폴더 = 보통 mods/auto-tabs/, main.js 가 링크면 링크가 가리키는 폴더)
 # [주의] 앱이 mod 폴더의 낯선 파일을 읽는지 모른다 → 링크 대상 폴더(다른 체크아웃일 수 있음)에도 사본을 두는 대신 «실제로 쓰는 파일 옆» 에 둔다.
 # 앱이 싣는 레이아웃(main · terminals · win98)은 고치지 않는다 — 앱이 다음 시작에 되돌린다. 복제본 이름을 준다.
@@ -568,6 +569,7 @@ import filecmp, json, os, re, stat, subprocess, sys, time
 
 app, name, herdr, files_mode, repo, pt_mode, pt_hide, pt_repo, herdr_bin, m2, kit_mode, at_repo = sys.argv[1:13]
 want_hide = pt_hide == "true"
+want_h = 0 if m2 == "1" else 32   # 탭 줄 높이: 위쪽 바 단추(kit auto-tabs)를 이번에 함께 까는 M2 일 때만 0(숨김) · M1 은 탭 줄이 유일한 도구 전환이라 32
 if not name or name in {".", ".."} or os.path.basename(name) != name:
     sys.exit("레이아웃 이름에 경로를 쓸 수 없다")
 try:
@@ -645,11 +647,11 @@ else:
 # panel-tabs header: 설치 = 더하기 · 고치기가 필요한가 / panel-tabs 가 아닌 header 가 있으면 아무것도 바꾸기 전에 거절한다. 제거 = 우리 header 가 있을 때만 쓴다.
 def ours_header(h):
     return isinstance(h, dict) and isinstance(h.get("content"), dict) and h["content"].get("mod") == "panel-tabs"
-def header_differs(h, hide):
+def header_differs(h, hide, height):
     if not ours_header(h):
         return True
     props = h["content"].get("props")
-    return not (isinstance(props, dict) and props.get("stack") == "panel-body" and props.get("hideFiles") is hide and h.get("height") == 32)
+    return not (isinstance(props, dict) and props.get("stack") == "panel-body" and props.get("hideFiles") is hide and h.get("height") == height)
 need_header = need_remove = False
 if pt_mode == "install":
     if not (isinstance(body, dict) and body.get("type") == "stack"):
@@ -658,7 +660,7 @@ if pt_mode == "install":
     if cur_header is not None and not ours_header(cur_header):
         sys.exit(f"레이아웃 {name}: panel-body 에 panel-tabs 가 아닌 header 가 이미 있다({json.dumps(cur_header, ensure_ascii=False)[:160]}) — 덮어쓰지 않으려고 멈췄다.\n"
                  f"  {path} 에서 그 header 를 치우거나 옮긴 뒤 다시 돌린다. 손댄 것 없음.")
-    need_header = header_differs(cur_header, want_hide)
+    need_header = header_differs(cur_header, want_hide, want_h)
 elif pt_mode == "remove":
     need_remove = isinstance(body, dict) and ours_header(body.get("header"))
     _rb = find(layout, "panel-bottom")
@@ -684,7 +686,11 @@ if m2 and pt_mode == "install":
         need_m2 = isinstance(_work, dict) and _work.get("type") == "column" and isinstance(_work.get("children"), list)
     elif _ours:
         _p = bottom["header"]["content"].get("props")
-        need_m2 = not (isinstance(_p, dict) and _p.get("stack") == "panel-bottom" and _p.get("hideFiles") is want_hide and bottom["header"].get("height") == 32)
+        need_m2 = not (isinstance(_p, dict) and _p.get("stack") == "panel-bottom" and _p.get("hideFiles") is want_hide and bottom["header"].get("height") == want_h)
+elif pt_mode == "install" and isinstance(bottom, dict) and bottom.get("type") == "stack" and ours_header(bottom.get("header")):
+    # M1 폴백: 남은 우리 아래 패널 header 를 패치 단계(set_props)와 같은 조건으로 되돌려야 하면 쓰기 점검에 미리 걸리게 한다.
+    _p = bottom["header"]["content"].get("props")
+    need_m2 = not (isinstance(_p, dict) and _p.get("stack") == "panel-bottom" and _p.get("hideFiles") is want_hide and bottom["header"].get("height") == want_h)
 # [주의] 이미 거절된 현재 레이아웃은 먼저 고친다 — mod 게시 · 청소보다 앞에서 멈춘다.
 if pt_mode:
     try:
@@ -973,7 +979,7 @@ fi
 if [ -n "$M2" ] || [ -n "$KIT_CFG" ]; then
   TABS_STAGE=$(mktemp -d "$APP/.auto-tabs-stage.XXXXXX") || late_fail $?
   if [ -n "$M2" ]; then
-    for _f in mod.json main.js owner.js panels.js names.js config.js win-close.svg win-max.svg win-min.svg win-restore.svg LICENSE-herdr-app; do
+    for _f in mod.json main.js owner.js panels.js names.js config.js win-close.svg win-max.svg win-min.svg win-restore.svg chat.svg LICENSE-herdr-app; do
       [ ! -f "$REPO/auto-tabs/$_f" ] || cp "$REPO/auto-tabs/$_f" "$TABS_STAGE/$_f" || late_fail $?
     done
     if [ -f "$APP/mods/auto-tabs/main.js" ]; then
@@ -1017,6 +1023,8 @@ import json, os, re, shutil, signal, stat, subprocess, sys, tempfile, time
 
 app, name, ts, herdr, pt_mode, pt_hide, herdr_bin, m2, sync = sys.argv[1:10]
 want_hide = pt_hide == "true"
+want_h = 0 if m2 == "1" else 32   # 탭 줄 높이: 위쪽 바 단추(kit auto-tabs)를 이번에 함께 까는 M2 일 때만 0(숨김) · M1 은 탭 줄이 유일한 도구 전환이라 32
+hnote = " · 패널 탭 줄 숨김(header height 0)" if want_h == 0 else " · 패널 탭 줄 보임(위쪽 바 단추 없음)"
 link = os.path.join(app, "layouts", name + ".json")
 path = os.path.realpath(link)          # 링크면 가리키는 실제 파일에 쓴다(링크는 그대로 · 모드·줄 끝 유지)
 with open(path, encoding="utf-8", newline="") as f:
@@ -1036,13 +1044,17 @@ def find(node, id_):
 
 def ours_header(h):
     return isinstance(h, dict) and isinstance(h.get("content"), dict) and h["content"].get("mod") == "panel-tabs"
-def header_differs(h, hide):
+def header_differs(h, hide, height):
     if not ours_header(h):
         return True
     props = h["content"].get("props")
-    return not (isinstance(props, dict) and props.get("stack") == "panel-body" and props.get("hideFiles") is hide and h.get("height") == 32)
+    return not (isinstance(props, dict) and props.get("stack") == "panel-body" and props.get("hideFiles") is hide and h.get("height") == height)
 
 TOOL_IDS = ("files", "files-plus", "changes", "graph")
+SC_ID = re.compile(r"sc-[1-9][0-9]?")  # fullmatch 로만 쓴다(`$` 는 끝 줄바꿈도 받아들임)
+# hc 주소(로컬 tN · 원격 machine/tN). 맨 앞이 '-' 면 옵션으로 읽힐 수 있어 거른다.
+TERM_ADDR = re.compile(r"(?:[A-Za-z0-9._][A-Za-z0-9._-]*/)?t[0-9a-z]+")
+sc_kills = []                          # --remove-panel-tabs 가 빼는 Side chat 블록의 (터미널 주소, 블록 id) — 레이아웃이 받아들여진 뒤 라벨 확인 후 hc kill
 def remove_node(node, id_):
     # id 가 id_ 인 자식을 부모 children 에서 뺀다(첫 것만).
     if isinstance(node, dict) and isinstance(node.get("children"), list):
@@ -1055,17 +1067,17 @@ def remove_node(node, id_):
     return False
 def ours_stack(node):
     return isinstance(node, dict) and node.get("type") == "stack" and ours_header(node.get("header"))
-def set_props(node, stack_id, hide):
+def set_props(node, stack_id, hide, height):
     # 우리 header 의 stack · hideFiles · height 만 맞춘다(다른 키 · 순서는 그대로). 바뀌었으면 True.
     h = node["header"]
     if not isinstance(h["content"].get("props"), dict):
         h["content"]["props"] = {}
     p = h["content"]["props"]
-    if p.get("stack") == stack_id and p.get("hideFiles") is hide and h.get("height") == 32:
+    if p.get("stack") == stack_id and p.get("hideFiles") is hide and h.get("height") == height:
         return False
     p["stack"] = stack_id
     p["hideFiles"] = hide
-    h["height"] = 32
+    h["height"] = height
     return True
 
 items = []                             # 이번에 바꾼 것: block · header-add · header-update · header-remove · bottom-add · bottom-update · bottom-remove (변경 표시 파일에 한 줄씩)
@@ -1081,6 +1093,29 @@ if pt_mode == "repair":
     props["hideFiles"] = want_hide
 elif pt_mode == "remove":
     # 제거: 우리 것(panel-bottom = stack + panel-tabs header · panel-body header = content.mod panel-tabs)만 건드린다. 그 밖(없음 · 다른 header)은 손대지 않는다.
+    # Side chat(sc-<n>) 블록: 우리 두 스택에서 먼저 뺀다(panel-bottom 도구를 옮기기 전에 — 안 그러면 panel-body 로 딸려 간다). 터미널은 레이아웃이 받아들여진 뒤에만 끝낸다(아래).
+    for node in (body if isinstance(body, dict) and body.get("type") == "stack" and ours_header(body.get("header")) else None, bottom if ours_stack(bottom) else None):
+        kids = node.get("children") if isinstance(node, dict) else None
+        if not isinstance(kids, list):
+            continue
+        gone = [c for c in kids if isinstance(c, dict) and c.get("type") == "block" and isinstance(c.get("id"), str) and SC_ID.fullmatch(c["id"])]
+        if not gone:
+            continue
+        for c in gone:
+            term = c["content"].get("terminal") if isinstance(c.get("content"), dict) else None
+            if isinstance(term, str) and TERM_ADDR.fullmatch(term):
+                if all(a != term for a, _ in sc_kills):
+                    sc_kills.append((term, c["id"]))
+            else:
+                print(f"참고: Side chat 블록 {c['id']} 의 terminal 값이 hc 주소 꼴이 아니라 터미널은 끝내지 않고 블록만 뺀다", file=sys.stderr)
+        gone_ids = {c["id"] for c in gone}
+        node["children"] = [c for c in kids if not (isinstance(c, dict) and c.get("id") in gone_ids)]
+        if node.get("active") in gone_ids:
+            first = next((c.get("id") for c in node["children"] if isinstance(c, dict) and isinstance(c.get("id"), str)), None)
+            if first: node["active"] = first
+            else: node.pop("active", None)
+        if "sc-remove" not in items:
+            items.append("sc-remove")
     if ours_stack(bottom):
         if not (isinstance(body, dict) and body.get("type") == "stack"):
             print(f"레이아웃 {name}: panel-body 스택이 없어 panel-bottom 의 도구를 옮길 곳이 없다 — panel-bottom 은 그대로 둔다")
@@ -1125,10 +1160,10 @@ else:
         if cur is not None and not ours_header(cur):
             sys.exit(f"{path}: panel-body 에 panel-tabs 가 아닌 header 가 이미 있다 — 덮어쓰지 않는다")
         if cur is None:
-            body["header"] = {"content": {"mod": "panel-tabs", "props": {"stack": "panel-body", "hideFiles": want_hide}}, "height": 32}
+            body["header"] = {"content": {"mod": "panel-tabs", "props": {"stack": "panel-body", "hideFiles": want_hide}}, "height": want_h}
             items.append("header-add")
-        elif header_differs(cur, want_hide):
-            set_props(body, "panel-body", want_hide)
+        elif header_differs(cur, want_hide, want_h):
+            set_props(body, "panel-body", want_hide, want_h)
             items.append("header-update")
         else:
             print(f"레이아웃 {name}: panel-tabs header 가 이미 있다(hideFiles={hide_txt})")
@@ -1141,13 +1176,15 @@ else:
                 print(f"레이아웃 {name}: work 열(id work · column)이 없어 아래 패널(panel-bottom)은 건너뛴다 — 옮기기·닫기·+ 는 오른쪽 패널만(M1 header 는 그대로)")
             elif bottom is None:
                 node = {"id": "panel-bottom", "type": "stack", "size": {"px": 240}, "hidden": True, "children": [],
-                        "header": {"content": {"mod": "panel-tabs", "props": {"stack": "panel-bottom", "hideFiles": want_hide}}, "height": 32}}
+                        "header": {"content": {"mod": "panel-tabs", "props": {"stack": "panel-bottom", "hideFiles": want_hide}}, "height": want_h}}
                 wk = work["children"]
                 at = next((i for i, c in enumerate(wk) if isinstance(c, dict) and c.get("id") == "status"), len(wk))
                 wk.insert(at, node)
                 items.append("bottom-add")
-            elif set_props(bottom, "panel-bottom", want_hide):
+            elif set_props(bottom, "panel-bottom", want_hide, want_h):
                 items.append("bottom-update")
+        elif ours_stack(bottom) and set_props(bottom, "panel-bottom", want_hide, want_h):
+            items.append("bottom-update")   # M1 로 돌아오면 남은 우리 아래 패널 탭 줄도 다시 보이게(32)
     if sync == "1":
         # kit 판 auto-tabs + --hide-files/--show-files: 우리 header 가 있는 스택의 hideFiles 를 config.js 와 맞춘다.
         for node, sid in ((body, "panel-body"), (bottom, "panel-bottom")):
@@ -1288,22 +1325,46 @@ if pt_mode:
         except BaseException as exc2:
             sys.exit(f"{path}: Herdr 가 레이아웃을 거절했고 되돌리기도 실패 — 사본: {backup}: {exc2}\n  Herdr 메시지: {herdr_err}")
         sys.exit(f"레이아웃 {name}: Herdr 가 새 레이아웃을 받아들이지 않았다 — 사본으로 되돌렸다(같이 넣은 블록 · header 도 되돌아감 · mod 폴더는 그대로):\n{herdr_err}")
+# [경고] 비가역 — 터미널 kill 은 레이아웃이 받아들여진 뒤에만(앞 거절 경로 어디에서도 «손댄 것 없음» 이 거짓이 되지 않게) · 주소는 위 정규식을 통과한 것만 argv 로 · 실패는 경고만.
+if sc_kills:
+    hc_bin = shutil.which("hc") or os.path.join(os.path.expanduser("~"), ".local", "bin", "hc")
+    for addr, bid in sc_kills:
+        # 라벨 확인: hc get 의 labels["herdr-kit.sc"] 가 이 블록 id 와 같을 때만 kill. 못 읽거나 다르면 블록만 뺀 채 경고(손으로 만든 sc-<n> 의 터미널을 죽이지 않음).
+        try:
+            g = subprocess.run([hc_bin, "get", addr, "--json"], capture_output=True, text=True, timeout=20)
+            lab = json.loads(g.stdout).get("labels") if g.returncode == 0 else None
+            ok = isinstance(lab, dict) and lab.get("herdr-kit.sc") == bid
+        except Exception:
+            ok = False
+        if not ok:
+            print(f"경고: 터미널 {addr} 의 라벨 herdr-kit.sc 가 {bid} 와 맞는지 확인하지 못해 끝내지 않았다 — 블록만 뺐다. 우리 것이 맞으면 손으로 `hc kill {addr}`", file=sys.stderr)
+            continue
+        try:
+            r = subprocess.run([hc_bin, "kill", addr], capture_output=True, text=True, timeout=20)
+            if r.returncode == 0:
+                print(f"Side chat 터미널을 끝냈다: {addr}")
+            else:
+                print(f"경고: Side chat 터미널 {addr} 을 끝내지 못했다(hc kill 종료 코드 {r.returncode}) — 블록은 이미 뺐다. 손으로 `hc kill {addr}`", file=sys.stderr)
+        except Exception as exc:
+            print(f"경고: Side chat 터미널 {addr} 을 끝내지 못했다({exc}) — 블록은 이미 뺐다. 손으로 `hc kill {addr}`", file=sys.stderr)
 with open(os.environ["LAYOUT_MARK"], "w") as f:
     f.write("\n".join(items) + "\n")
 if "block" in items:
     print(f"레이아웃 {name}: panel-body 에 files-plus 블록을 더했다")
 if "header-add" in items:
-    print(f"레이아웃 {name}: panel-body 에 panel-tabs header 를 더했다(hideFiles={hide_txt})")
+    print(f"레이아웃 {name}: panel-body 에 panel-tabs header 를 더했다(hideFiles={hide_txt}){hnote}")
 if "header-update" in items:
-    print(f"레이아웃 {name}: panel-tabs header 를 고쳤다(hideFiles={hide_txt})")
+    print(f"레이아웃 {name}: panel-tabs header 를 고쳤다(hideFiles={hide_txt}){hnote}")
 if "header-remove" in items:
     print(f"레이아웃 {name}: panel-body 에서 panel-tabs header 를 뺐다")
 if "bottom-add" in items:
-    print(f"레이아웃 {name}: work 열에 아래 패널 panel-bottom 을 더했다(hideFiles={hide_txt})")
+    print(f"레이아웃 {name}: work 열에 아래 패널 panel-bottom 을 더했다(hideFiles={hide_txt}){hnote}")
 if "bottom-update" in items:
-    print(f"레이아웃 {name}: panel-bottom header 를 고쳤다(hideFiles={hide_txt})")
+    print(f"레이아웃 {name}: panel-bottom header 를 고쳤다(hideFiles={hide_txt}){hnote}")
 if "bottom-remove" in items:
     print(f"레이아웃 {name}: panel-bottom 의 도구를 panel-body 끝으로 옮기고 panel-bottom 을 지웠다")
+if "sc-remove" in items:
+    print(f"레이아웃 {name}: Side chat 블록을 뺐다")
 PY
 }
 layout_py "$PT_MODE" "$PT_HIDE" "$M2" "$KIT_SYNC" || late_fail $?
@@ -1318,6 +1379,7 @@ if [ -e "$LAYOUT_MARK" ]; then
       bottom-add) _ds="panel-bottom 추가" ;;
       bottom-update) _ds="panel-bottom header 갱신" ;;
       bottom-remove) _ds="panel-bottom 제거(도구는 panel-body 로)" ;;
+      sc-remove) _ds="Side chat 블록 제거(터미널 kill)" ;;
       *) _ds= ;;
     esac
     [ -z "$_ds" ] || LAYOUT_DESC="${LAYOUT_DESC:+$LAYOUT_DESC · }$_ds"
@@ -1327,11 +1389,215 @@ if [ -e "$LAYOUT_MARK" ]; then
   export FP_NOTE
 fi
 
+# keys.json 병합(M3c): 설치 = 단축키 네 묶음을 layout:<이름> 칸에 더한다 · 제거 = 키와 값이 «정확히 같은» 우리 묶음만 뺀다.
+# 같은 키가 그 칸 · global · terminal 어디든 이미 있고 값이 다르면 안 넣고 알린다(사용자 키를 안 바꿈). keys.json 이 없거나 JSON 이 아니거나 링크면 아무것도 안 하고 알린다(실패 아님).
+# 쓰기 전 사본 keys.json.herdr-kit-<시각>.bak · 같은 폴더 임시 파일 → os.replace(원자 교체).
+keys_py() {
+  python3 - "$APP" "$LAYOUT" "$1" "$TS-$$" <<'PY'
+import glob, json, os, stat, sys, tempfile, shutil
+
+app, name, mode, stamp = sys.argv[1:5]
+path = os.path.join(app, "keys.json")
+BINDS = {"cmd-;": "auto-tabs.sidechat", "cmd-j": "auto-tabs.term-down", "cmd-shift-f": "auto-tabs.files-plus", "cmd-shift-c": "auto-tabs.changes"}
+SEC = "layout:" + name
+STATE = os.path.join(app, ".herdr-kit-keys.json")   # 이번 설치가 «실제로 더한» 묶음 기록(제거가 사용자 것을 안 건드리게)
+IMMUTABLE = getattr(stat, "UF_IMMUTABLE", 0) | getattr(stat, "SF_IMMUTABLE", 0) | getattr(stat, "UF_APPEND", 0) | getattr(stat, "SF_APPEND", 0)
+
+def say(msg):
+    print("단축키: " + msg)
+
+try:
+    st = os.lstat(path)
+except FileNotFoundError:
+    say("keys.json 이 없어 넣지 않았다(앱 기본 키 파일을 덮어쓰지 않으려고 새로 만들지 않는다) — 앱을 한 번 띄운 뒤 다시 돌린다" if mode == "install" else "keys.json 이 없어 뺄 것 없음")
+    sys.exit(0)
+except OSError as exc:
+    say(f"keys.json 을 읽을 수 없어 건드리지 않았다: {exc}")
+    sys.exit(0)
+# [경고] 링크 · 하드링크: 교체하면 다른 파일을 덮어쓰거나 링크가 일반 파일로 바뀐다 → 거절(설치기 공통 규칙).
+if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_nlink > 1:
+    say(f"keys.json 이 심볼릭 링크 · 하드링크 · 일반 파일이 아니라 건드리지 않았다: {path} — 링크를 고친 뒤 다시 돌린다")
+    sys.exit(0)
+try:
+    with open(path, encoding="utf-8") as f:
+        raw = f.read()
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("JSON 객체가 아니다")
+except Exception as exc:
+    say(f"keys.json 을 JSON 으로 읽지 못해 건드리지 않았다({exc}) — 직접 고친 뒤 다시 돌린다")
+    sys.exit(0)
+
+sec = data.get(SEC)
+if sec is not None and not isinstance(sec, dict):
+    say(f"keys.json 의 «{SEC}» 가 객체가 아니라 건드리지 않았다")
+    sys.exit(0)
+
+def read_state():
+    # {SEC: {키: 값}} · 없거나 깨졌거나 일반 파일이 아니면 None(→ 제거는 네 묶음 정확히 같은 것만 빼는 옛 동작).
+    try:
+        if not stat.S_ISREG(os.lstat(STATE).st_mode):
+            return None
+        with open(STATE, encoding="utf-8") as f:
+            v = json.load(f)
+        a = v.get("added") if isinstance(v, dict) and v.get("v") == 1 else None
+        return a if isinstance(a, dict) else None
+    except (OSError, ValueError):
+        return None
+
+def write_state(added):
+    # 원자 교체(같은 폴더 임시 파일 → os.replace). 다른 배치 칸 기록이 남아 있으면 그대로 둔다.
+    d = os.path.dirname(STATE)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".herdr-kit-keys.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"v": 1, "added": added}, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(tmp, STATE)
+        tmp = None
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
+
+def show(v):
+    return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+
+notes = []
+changed = False
+restore = None   # 제거 뒤 내용이 가장 최근 사본과 같으면 그 사본 바이트를 그대로 되돌린다
+add = {}
+new_state = None   # 설치가 쓸 기록(None = 쓰지 않음) — keys.json 을 바꾸기 «전에» 쓴다(중간에 끊겨도 제거가 묶음을 알게)
+state_done = False
+if mode == "install":
+    sec = sec if sec is not None else {}
+    prior_baks = glob.glob(os.path.join(app, "keys.json.herdr-kit-*.bak"))
+    for key, val in BINDS.items():
+        seen = [(s, data[s][key]) for s in (SEC, "terminal", "global") if isinstance(data.get(s), dict) and key in data[s]]
+        diff = [v for _, v in seen if v != val]
+        if diff:
+            notes.append(f"건너뜀: {key}(이미 {show(diff[0])})")
+        elif not seen:
+            add[key] = val
+    if add:
+        sec.update(add)
+        data[SEC] = sec
+        changed = True
+        notes.append("넣음: " + " · ".join(f"{k} → {v}" for k, v in add.items()))
+    elif not notes:
+        notes.append("이미 들어 있다(바뀐 것 없음)")
+    old_state = read_state()
+    old_rec = old_state.get(SEC) if old_state is not None and isinstance(old_state.get(SEC), dict) else None
+    # 이 칸 기록이 없는데 우리 사본(.bak)이 이미 있으면 옛 설치가 남긴 것일 수 있다 → 기록을 만들지 않고 제거가 옛 동작(네 묶음 정확히 같은 것)을 쓰게 둔다.
+    if old_rec is None and not add and prior_baks:
+        new_state = None
+    else:
+        # 이미 기록된 항목은 절대 빼지 않는다(재설치 · 값이 이미 우리 것이어도 유지).
+        cand_state = {**(old_state or {}), SEC: {**(old_rec or {}), **add}}
+        new_state = cand_state if cand_state != old_state else None
+else:
+    removed = []
+    state = read_state()
+    mine = state.get(SEC) if state is not None else None
+    # 기록이 있으면 기록된 묶음만 · 기록이 없으면 옛 동작(우리 네 묶음과 정확히 같은 것)
+    # 이 칸 기록이 없으면(옛 설치 · 기록 없음) 옛 동작.
+    cand = {k: v for k, v in mine.items() if isinstance(k, str)} if isinstance(mine, dict) else BINDS
+    # [주의] 가장 최근 사본은 이번 실행의 사본을 만들기 전에 고른다(안 그러면 지금 내용의 사본을 고른다).
+    prior = sorted(glob.glob(os.path.join(app, "keys.json.herdr-kit-*.bak")))
+    if isinstance(sec, dict):
+        for key, val in cand.items():
+            if key in sec and sec[key] == val:
+                del sec[key]
+                removed.append(key)
+        if removed and not sec:
+            del data[SEC]
+    if removed:
+        changed = True
+        if prior:
+            try:
+                with open(prior[-1], "rb") as f:
+                    pb = f.read()
+                if json.loads(pb.decode("utf-8")) == data:
+                    restore = pb
+            except (OSError, ValueError):
+                restore = None
+        notes.append("뺌: " + " · ".join(removed))
+    else:
+        notes.append("우리가 넣은 단축키 없음(바뀐 것 없음)")
+
+if changed:
+    d = os.path.dirname(path)
+    if getattr(os.stat(d), "st_flags", 0) & IMMUTABLE or not os.access(d, os.W_OK | os.X_OK):
+        say(f"앱 폴더에 쓸 수 없어 keys.json 을 건드리지 않았다: {d}")
+        sys.exit(0)
+    backup = os.path.join(d, f"keys.json.herdr-kit-{stamp}.bak")
+    tmp = None
+    try:
+        shutil.copy2(path, backup)
+        fd, tmp = tempfile.mkstemp(dir=d, prefix=".keys.", suffix=".herdr-kit-tmp")
+        with os.fdopen(fd, "wb" if restore is not None else "w", **({} if restore is not None else {"encoding": "utf-8"})) as f:
+            if restore is not None:
+                f.write(restore)
+            else:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+        shutil.copymode(path, tmp)
+        # [주의] 읽은 뒤 사용자가 고쳤으면(앱 · 편집기) 덮어쓰지 않는다.
+        with open(path, encoding="utf-8") as f:
+            if f.read() != raw:
+                say("keys.json 이 도중에 바뀌어 쓰지 않았다 — 다시 돌린다")
+                sys.exit(0)
+        # [주의] 기록을 먼저 쓴다: keys.json 교체 뒤 끊기면 기록 없이 묶음만 남아 제거가 못 지운다. 교체가 실패하면 기록을 되돌린다.
+        if new_state is not None:
+            try:
+                write_state(new_state)
+            except OSError as exc:
+                say(f"기록 파일 {STATE} 을 쓰지 못해 keys.json 을 건드리지 않았다: {exc}")
+                sys.exit(0)
+            state_done = True
+        try:
+            os.replace(tmp, path)
+        except OSError:
+            if state_done:
+                try:
+                    write_state(old_state) if old_state is not None else os.unlink(STATE)
+                except OSError:
+                    pass
+            raise
+        tmp = None
+        notes.append(f"사본 {backup}")
+        if restore is not None:
+            notes.append("가장 최근 사본과 내용이 같아 그 바이트 그대로 되돌렸다")
+    except OSError as exc:
+        say(f"keys.json 을 쓰지 못했다: {exc}")
+        sys.exit(0)
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
+try:
+    if mode == "install":
+        # keys.json 이 안 바뀌는 설치(아무것도 안 더함)의 기록: 이 칸 기록이 없으면 «아무것도 안 더함» 도 남긴다(제거가 사용자 것을 안 지우게).
+        if new_state is not None and not state_done:
+            write_state(new_state)
+    elif os.path.lexists(STATE):
+        # 이 칸 기록만 뺀다. 다른 배치 칸 기록이 남으면 원자 교체로 다시 쓰고, 비면 파일을 지운다.
+        rest = {k: v for k, v in (read_state() or {}).items() if k != SEC}
+        if rest:
+            write_state(rest)
+        else:
+            os.unlink(STATE)
+except OSError as exc:
+    say(f"기록 파일 {STATE} 을 다루지 못했다: {exc}")
+for n in notes:
+    say(n)
+PY
+}
+
 # --remove-panel-tabs 는 여기서 끝: mod 복사 · auto-tabs · 패널 열기(4단계) 모두 하지 않는다.
 if [ -n "$REMOVE_PT" ]; then
   AT_BACKUP=$(ls -1d "$APP"/.auto-tabs-backup/*/ 2>/dev/null | sort | tail -n 1 || true)
   AT_BACKUP=${AT_BACKUP%/}
   echo "kit 판 auto-tabs 는 그대로 둔다 — 옛 판 사본: ${AT_BACKUP:-없음}"
+  keys_py remove
   [ ! -e "$LAYOUT_MARK" ] || echo "mods/panel-tabs 폴더는 그대로 둔다 — mod.json 이 place:none 이라 화면에 붙지 않는다(폴더까지 지우려면 $APP/mods/panel-tabs 를 지운다)"
   exit 0
 fi
@@ -1494,4 +1760,10 @@ try:
 except Exception:
     pass
 PY
+fi
+
+# 5. (--panel-tabs) 단축키: keys.json 에 ⌘; ⌘J ⇧⌘F ⇧⌘C 를 더한다 — 명령은 kit 판 auto-tabs 가 받으므로 kit 판일 때만.
+if [ -n "$PANEL_TABS" ]; then
+  if [ -n "$KIT_MODE" ]; then keys_py install
+  else echo "단축키: kit 판 auto-tabs 가 아니라 keys.json 은 건드리지 않았다"; fi
 fi

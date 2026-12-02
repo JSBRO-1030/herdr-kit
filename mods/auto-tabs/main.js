@@ -1,7 +1,7 @@
 // herdr-kit auto-tabs 2 — 위쪽 바(앱 기본 tabs 0.1.18 바탕, Apache-2.0) + 옆 패널 소유자
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, nextCommand, notify } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, nextCommand, notify, hc, terminals, focused, machines, exec, readTextFile, home } from "herdr";
 import config from "./config.js";
 import { syncNames } from "./names.js";
 import { Owner, POLL_MS, OWNER_BEAT_MS } from "./owner.js";
@@ -40,8 +40,18 @@ export default class Tabs extends View {
     this.polling = false;
     this.on = new Set();
     if (config.names) cx.timer.every(3000, () => syncNames());
+    // [주의] init 의 cx 만 await 을 건너 쓸 수 있다(render · 이벤트의 cx 는 호출이 끝나면 못 씀) → 보관해 spawn 에 쓴다.
+    this.acx = cx;
     this.owner = new Owner({
       run, notify, now: () => Date.now(),
+      hc, terminals, focused, spaces, machines, exec, readTextFile, home, panes,
+      // hc run 은 ssh 왕복이라 길 수 있다 — 큐 밖에서 기다렸다가 결과를 소유자에 넘기고 다시 그린다.
+      track: (promise, cb) => { this.acx.spawn(async (cx) => {
+        let r;
+        try { r = await promise; } catch (e) { r = { code: -1, stdout: "", stderr: String(e?.message ?? e) }; }
+        cb(r);
+        cx.notify();
+      }); },
       storage: { get: (k) => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v) },
       setShared, getShared: shared,
       hideFiles: Boolean(config.hideFiles),
@@ -121,6 +131,11 @@ export default class Tabs extends View {
     const panels = shared("workspace.panels");
     const res = this.owner.tick(root, space?.id, { panels });
     this.on = res.on;
+    // 소유자가 정한 시각(spawn 포기 · 대조 지연)에 한 번 더 그린다.
+    if (res.wake !== undefined && !this.waking) {
+      this.waking = true;
+      cx.timer.after(Math.max(res.wake, 0) + 20, (cx) => { this.waking = false; cx.notify(); });
+    }
     if (res.repoll && !this.polling) {
       this.polling = true;
       cx.timer.after(POLL_MS, (cx) => { this.polling = false; cx.notify(); });
@@ -133,6 +148,15 @@ export default class Tabs extends View {
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click((_e, cx) => { this.owner.command(`toggle:${id}`); cx.notify(); }).child(svg(icon).size(14)).child(label);
     };
+    // Side chat 단추: 클릭 = ⌘; 와 같음. 이 공간 Side chat 이 보이면 켜짐 + ×(끝내기, 닫는 중이면 숨김).
+    const sc = res.sc;
+    const scOn = Boolean(sc?.active);
+    const scButton = () => h_flex().id("panel-sidechat").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+      .text_size(12).bg(scOn ? t.selected : t.chrome).text_color(scOn ? t.foreground : t.muted)
+      .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
+      .on_click((_e, cx) => { this.owner.command("sidechat"); cx.notify(); }).child(svg("mods/auto-tabs/chat.svg").size(14)).child("Side chat")
+      .when(scOn && !sc.closing, el => el.child(div().id("panel-sidechat-close").text_color(t.dim).on_mouse_down("left", stop)
+        .on_click((_e, cx) => { cx.stop_propagation(); this.owner.command(`close:${sc.id}`); cx.notify(); }).child(svg("mods/pane/close.svg").size(12))));
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
@@ -144,6 +168,7 @@ export default class Tabs extends View {
       .child(panelButton("files-plus", "Files+", "mods/files-plus/folder.svg"))
       .when(eligible("changes", opts), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .child(panelButton("graph", "Git", "mods/git-graph/icons/graph.svg"))
+      .child(scButton())
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/auto-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/auto-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/auto-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

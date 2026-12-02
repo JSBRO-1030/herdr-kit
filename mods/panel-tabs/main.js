@@ -2,9 +2,9 @@
 // M1: 스택 자식마다 칩 · 누르면 layout.select 로 보이는 자식 전환. 닫기/+/우클릭/옮기기는 이후 단계.
 // 읽는 props: stack(스택 노드 id, 기본 "panel-body") · hideFiles(true 면 Files 칩 숨김).
 import { View, div, svg } from "gpui-kit";
-import { layout, props, shared, theme, run, openOverlay, closeOverlay } from "herdr";
+import { layout, props, shared, theme, run, openOverlay, closeOverlay, spaces, focused, terminals } from "herdr";
 import { h_flex, v_flex } from "gpui-base";
-import { chipsFor, availWidth, needWidth, decideCompact, pickAvail, ownerInfo, OWNER_STALE_MS, menuRows, menuHeight, MENU_W, firstEnabled, stepEnabled, rowEnabled } from "./model.js";
+import { chipsFor, scMapOf, availWidth, needWidth, decideCompact, pickAvail, ownerInfo, OWNER_STALE_MS, menuRows, menuHeight, MENU_W, firstEnabled, stepEnabled, rowEnabled } from "./model.js";
 
 export default class PanelTabs extends View {
   compact = false;
@@ -20,13 +20,19 @@ export default class PanelTabs extends View {
     }
   }
 
+  // 지금 보이는 공간 id(auto-tabs 소유자가 쓰는 것과 같은 출처) · Side chat 지도(소유자가 올린 것만).
+  scNow(o) {
+    const space = spaces().find((s) => s.active)?.id ?? focused()?.space;
+    return { sc: o.on ? scMapOf(shared("panel-tabs.sc")) : undefined, space };
+  }
+
   // 팝업 행: 열린 순간이 아니라 그릴 때의 layout/shared 로 다시 계산.
   rowsNow() {
     const p = props() ?? {};
     const stackId = typeof p.stack === "string" ? p.stack : "panel-body";
     const o = ownerInfo(shared("panel-tabs.owner"), shared("panel-tabs.closed"), p.hideFiles === true, layout(), Date.now());
     if (!o.on) return [];
-    return menuRows(layout(), stackId, { panels: shared("workspace.panels"), hideFiles: o.hideFiles, closed: o.closed, bottom: o.bottom }, p.menu, p.id);
+    return menuRows(layout(), stackId, { panels: shared("workspace.panels"), hideFiles: o.hideFiles, closed: o.closed, bottom: o.bottom, ...this.scNow(o) }, p.menu, p.id);
   }
 
   choose(i, rows) {
@@ -72,7 +78,9 @@ export default class PanelTabs extends View {
     }
     if (p.menu === "tab" || p.menu === "plus") return this.renderMenu();
     const stackId = typeof p.stack === "string" ? p.stack : "panel-body";
-    const r = chipsFor(root, stackId, { panels: shared("workspace.panels"), hideFiles: o.hideFiles, closed: o.closed });
+    const scv = this.scNow(o);
+    const r = chipsFor(root, stackId, { panels: shared("workspace.panels"), hideFiles: o.hideFiles, closed: o.closed, ...scv });
+    const working = new Set(r.chips.some((c) => c.sc) ? terminals().filter((x) => x?.status === "working").map((x) => x.address) : []);
     const bar = () => h_flex().id("panel-tabs").size_full().min_w(0).px(8).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_size_change((size, c) => { const w = Math.round(size.width); if (w !== this.width) { this.width = w; c.notify(); } });
     if (r.error) {
@@ -85,15 +93,17 @@ export default class PanelTabs extends View {
     const stop = (_e, c) => c.stop_propagation();
     const select = (id) => { if (!r.chips.find(c => c.id === id)?.active) run("layout.select", { stack: stackId, child: id }); };
     const menuOf = (menu, id) => {
-      const rows = menuRows(root, stackId, { panels: shared("workspace.panels"), hideFiles: o.hideFiles, closed: o.closed, bottom: o.bottom }, menu, id);
+      const rows = menuRows(root, stackId, { panels: shared("workspace.panels"), hideFiles: o.hideFiles, closed: o.closed, bottom: o.bottom, ...scv }, menu, id);
       openOverlay({ mod: "panel-tabs", kind: "popup", width: MENU_W, height: menuHeight(rows), props: menu === "tab" ? { menu, id, stack: stackId } : { menu, stack: stackId } });
     };
     const rightClick = (id) => (_e, c) => { c.stop_propagation(); menuOf("tab", id); };
-    const full = ({ id, label, icon, active }) => {
+    const full = ({ id, label, icon, active, terminal }) => {
       let el = h_flex().id("pt-" + id).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
         .text_size(12).bg(active ? t.selected : t.chrome).text_color(active ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click(() => select(id)).child(svg(icon).size(14)).child(label);
+      // Side chat 이 일하는 중이면 스피너(terminals() 의 그 주소 status)
+      if (terminal && working.has(terminal)) el = el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900));
       if (o.on) {
         el = el.on_mouse_down("right", rightClick(id));
         if (active) {
